@@ -112,6 +112,8 @@ namespace AuroraDock
         {
             Directory.CreateDirectory(DataDirectory);
             var app = CreateApplication();
+            // Isolated test windows may close before the dock is created.
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             string startupBefore = Startup.CurrentCommand();
             uint taskbarStateBefore = TaskbarApi.State(); bool taskbarVisibleBefore = TaskbarApi.PrimaryVisible();
             var config = DockConfig.Defaults(); config.ShowRunning = false;
@@ -144,6 +146,7 @@ namespace AuroraDock
                 Check(Native.IconFor(config.Profiles[0].Apps[0].Target) != null, "ícone nativo extraído do Explorador");
                 checks.Add("INFO energia: " + Native.Battery());
                 ShellTests.Run(DataDirectory, Check);
+                InteractionTests.Run(DataDirectory, Check);
                 UxTests.Run(DataDirectory, Check);
                 config = DockConfig.Defaults(); config.ShowRunning = false;
             }

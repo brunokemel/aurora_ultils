@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## Não lançado
+
+- Menus dos aplicativos com recentes do Windows e projetos/tarefas publicados nas Jump Lists locais.
+- Prévias DWM por hover, seleção de janela, paginação e fechamento normal com WM_CLOSE.
+- Associação de atalhos .lnk às janelas do executável e clique conforme o estado da janela.
+- Verificações de atalhos Shell, argumentos, prévias, seleção e fechamento cancelável.
+
 ## 2.5.0
 
 ### Aplicativo

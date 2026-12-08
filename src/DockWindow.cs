@@ -19,7 +19,7 @@ using Forms = System.Windows.Forms;
 namespace AuroraDock
 {
     /// <summary>Coordena interface, animação e serviços da doca na thread do Dispatcher.</summary>
-    public class DockWindow : Window
+    public partial class DockWindow : Window
     {
         public readonly DockConfig Config;
         public readonly ConfigStore Store;
@@ -60,7 +60,7 @@ namespace AuroraDock
         readonly TranslateTransform dockSlide = new TranslateTransform();
         AltDoubleTap altGesture;
         VolumeFlyout volumeFlyout;
-        bool OverlayOpen { get { return openMenus > 0 || (volumeFlyout != null && volumeFlyout.IsOpen); } }
+        bool OverlayOpen { get { return openMenus > 0 || windowPreviews != null || (volumeFlyout != null && volumeFlyout.IsOpen); } }
         Popup floatingTip;
         Border tipCapsule;
         TextBlock tipText;
@@ -365,42 +365,30 @@ namespace AuroraDock
             body.Children.Add(dot);
             var button = new Button { Style = (Style)FindResource("DockIconButton"), Content = body, Width = size + 24, Height = CapsuleHeight, VerticalAlignment = VerticalAlignment.Bottom };
             var visual = new AppVisual { App = app, Window = open, Button = button, Icon = frame, Dot = dot, Scale = scale, Translate = translation };
-            button.MouseEnter += delegate { ShowTip(visual); };
-            button.MouseLeave += delegate { visual.Press.Target = 1; HideTip(visual); motion.Wake(); };
+            button.MouseEnter += delegate { ShowTip(visual); QueuePreviews(visual); };
+            button.MouseLeave += delegate { visual.Press.Target = 1; HideTip(visual); QueuePreviewDismiss(); motion.Wake(); };
             button.PreviewMouseLeftButtonDown += delegate { visual.Press.Target = .90; motion.Wake(); };
             button.PreviewMouseLeftButtonUp += delegate { visual.Press.Target = 1; motion.Wake(); };
             button.LostMouseCapture += delegate { visual.Press.Target = 1; motion.Wake(); };
             button.Click += delegate { visual.Press.Target = 1; AppClick(visual); motion.Wake(); };
             button.PreviewMouseDown += delegate(object sender, MouseButtonEventArgs e)
-            { if (e.ChangedButton == MouseButton.Middle) { Bounce(visual); Launch(app.Target); e.Handled = true; } };
-            var menu = TrackedMenu(); AddMenu(menu, "Abrir nova janela", delegate { Bounce(visual); Launch(app.Target); });
-            if (open == null)
-            {
-                AddMenu(menu, "Mover para a esquerda", delegate { MoveApp(app, -1); });
-                AddMenu(menu, "Mover para a direita", delegate { MoveApp(app, 1); });
-                AddMenu(menu, "Remover deste ambiente", delegate { Profile.Apps.Remove(app); Save(); Build(); RefreshSettings(); });
-            }
-            else AddMenu(menu, "Fixar neste ambiente", delegate
-            { if (File.Exists(app.Target)) { Profile.Apps.Add(app); Save(); Build(); RefreshSettings(); } });
+            { if (e.ChangedButton == MouseButton.Middle) { ClosePreviews(); Bounce(visual); Launch(app.Target); e.Handled = true; } };
+            var menu = TrackedMenu();
+            button.ContextMenuOpening += delegate { ClosePreviews(); PopulateAppMenu(menu, visual); };
+            // WPF does not open an empty ContextMenu.
+            menu.Items.Add(new MenuItem { Header = app.Name });
             button.ContextMenu = menu; visuals.Add(visual); apps.Children.Add(button);
         }
 
         void AppClick(AppVisual item)
         {
-            if (item.Window != null) { Native.ToggleWindow(item.Window.Handle); return; }
-            var matches = windows.Where(w => Match(item.App, w)).ToList();
-            if (matches.Count == 1) Native.ToggleWindow(matches[0].Handle);
-            else if (matches.Count > 1)
-            {
-                var menu = TrackedMenu();
-                foreach (OpenWindow w in matches)
-                { OpenWindow captured = w; AddMenu(menu, w.Title, delegate { Native.Activate(captured.Handle); }); }
-                menu.PlacementTarget = item.Button; menu.IsOpen = true;
-            }
+            ClosePreviews();
+            var matches = AppWindows(item);
+            if (matches.Count > 0) Native.ToggleWindow(matches[0].Handle);
             else { Bounce(item); Launch(item.App.Target); }
         }
         static bool Match(DockApp app, OpenWindow window)
-        { return !String.IsNullOrEmpty(window.Path) && String.Equals(app.Target, window.Path, StringComparison.OrdinalIgnoreCase); }
+        { return !String.IsNullOrEmpty(window.Path) && String.Equals(AppDestinations.ResolveTarget(app.Target), window.Path, StringComparison.OrdinalIgnoreCase); }
 
         public void MoveApp(DockApp app, int direction)
         {
@@ -599,7 +587,7 @@ namespace AuroraDock
         }
         void HideTip(AppVisual visual) { if (tooltipOwner == visual) { tipFade.Target = 0; motion.Wake(); } }
         internal static double AppTipTop(double capsuleTop, double tipHeight) { return capsuleTop - tipHeight - 8; }
-        void CloseTip() { if (floatingTip != null) floatingTip.IsOpen = false; tooltipOwner = null; tipFade.Snap(0); if (tipCapsule != null) tipCapsule.Opacity = 0; }
+        void CloseTip() { ClosePreviews(); if (floatingTip != null) floatingTip.IsOpen = false; tooltipOwner = null; tipFade.Snap(0); if (tipCapsule != null) tipCapsule.Opacity = 0; }
 
         void Tick()
         {

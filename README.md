@@ -7,6 +7,24 @@ Dock nativo e personalizável para Windows 10/11, desenvolvido em C# e WPF. Reú
 
 **Versão atual: 2.5.0.** Projeto comunitário sob a [licença MIT](LICENSE).
 
+## Upgrades desta atualização
+
+- **Botão direito:** recentes, projetos e tarefas publicados pelo próprio aplicativo nas Jump Lists do Windows, incluindo o VS Code.
+- **Mouse sobre o ícone:** prévias das janelas abertas, com seleção, paginação e botão para fechar. O fechamento preserva avisos de documentos não salvos.
+- **Clique:** abre o aplicativo quando fechado, alterna para uma janela aberta, minimiza a janela ativa ou restaura uma janela minimizada.
+- **Botão do meio:** solicita outra janela ou instância, conforme o suporte do aplicativo.
+- **Atalhos fixados:** arquivos `.lnk` passam a reconhecer as janelas do executável correspondente.
+
+Recentes e tarefas dependem dos dados publicados por cada aplicativo. Janelas sem imagem disponível exibem o título e os controles.
+
+## Download
+
+Baixe o [pacote pronto para executar](Download/AuroraDock-Windows.zip?raw=true), extraia em uma pasta permanente e abra `AuroraDock.exe`. Não é necessário compilar.
+
+Arquivos individuais: [AuroraDock.exe](Download/AuroraDock.exe?raw=true), [AuroraDock.exe.config](Download/AuroraDock.exe.config?raw=true) e [ícone](Download/AuroraDock.ico?raw=true). Mantenha o executável e a configuração juntos na mesma pasta. Os arquivos desta atualização ficam em [`Download/`](Download/).
+
+Requer Windows 10/11 e .NET Framework 4.8. Os executáveis não possuem assinatura digital.
+
 ## Recursos
 
 - Ambientes Trabalho, Estudo e Pessoal com atalhos independentes.
@@ -60,10 +78,15 @@ Mantenha `AuroraDock.exe` e `AuroraDock.exe.config` juntos em `bin/`. Os execut�
 | Trocar ambiente | Seletor ou roda do mouse sobre a doca |
 | Percorrer uma lista extensa | Ctrl + roda do mouse |
 | Abrir outra instância | Botão do meio no ícone, quando permitido |
+| Abrir, alternar, minimizar ou restaurar | Clique no ícone, conforme o estado da janela |
+| Selecionar ou fechar uma janela | Passe o mouse sobre o ícone e use a prévia |
+| Ver recentes, projetos e tarefas publicados | Botão direito no ícone |
 | Ajustar volume | Passe o mouse sobre o ícone de som |
 | Mostrar área de trabalho | Botão na extremidade direita |
 
 No desktop, a doca permanece aberta. Sobre aplicativos, recolhe para um indicador inferior e pode ser revelada temporariamente. Os ajustes, atalhos e detalhes de comportamento estão no [guia de uso](docs/USAGE.md).
+
+Os menus leem recentes do Windows quando o aplicativo publica uma identidade AppUserModelID. Projetos e tarefas vêm dos atalhos que o aplicativo publica nas Jump Lists locais, incluindo o VS Code. Aplicativos sem esses dados exibem apenas os comandos da doca. As prévias usam DWM; janelas protegidas ou sem imagem disponível mantêm o título e os controles. O botão de fechar solicita o fechamento normal, permitindo avisos de documentos não salvos. Abrir outra instância depende do comportamento do aplicativo.
 
 ## Compilar, testar e empacotar
 
