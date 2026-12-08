@@ -1,0 +1,36 @@
+name: Build e verificacao
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar, verificar e empacotar
+        shell: powershell
+        run: .\build.ps1 -Test -Package
+      - name: Publicar relatorios e previas da execucao
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-verification
+          path: |
+            artifacts/verification.txt
+            artifacts/error.log
+            artifacts/*.png
+          if-no-files-found: warn
+      - name: Publicar pacote da execucao
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuroraDock-Windows
+          path: release/AuroraDock-Windows.zip
+          if-no-files-found: error

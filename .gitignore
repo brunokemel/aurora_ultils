@@ -1,0 +1,17 @@
+bin/
+artifacts/
+release/
+*.user
+*.suo
+.planning/
+.vs/
+.idea/
+**/obj/
+*.log
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
+Thumbs.db
+Desktop.ini
