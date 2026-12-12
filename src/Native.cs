@@ -16,10 +16,45 @@ namespace AuroraDock
         public string Title;
         public string Path;
         public uint ProcessId;
+        public bool Automated;
     }
 
     public static class Native
     {
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wparam, IntPtr lparam);
+        internal static bool WindowExists(IntPtr hwnd) { return IsWindow(hwnd); }
+        internal static void RequestClose(IntPtr hwnd) { PostMessage(hwnd, 0x10, IntPtr.Zero, IntPtr.Zero); }
+        internal static string WindowGroup(OpenWindow window)
+        {
+            string key = String.IsNullOrEmpty(window.Path) ? window.Handle.ToString() : window.Path;
+            return window.Automated ? key + "|rpa|" + window.ProcessId : key;
+        }
+        static readonly Dictionary<uint, bool> automation = new Dictionary<uint, bool>();
+        internal static bool AutomationCommand(string command)
+        {
+            return command.IndexOf("--enable-automation", StringComparison.OrdinalIgnoreCase) >= 0
+                || command.IndexOf("--remote-debugging-pipe", StringComparison.OrdinalIgnoreCase) >= 0
+                || command.IndexOf("--remote-debugging-port", StringComparison.OrdinalIgnoreCase) >= 0
+                || command.IndexOf("-marionette", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+        static bool AutomatedBrowser(uint pid, string path)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+            if (name != "chrome" && name != "msedge" && name != "firefox" && name != "brave" && name != "chromium") return false;
+            bool value; if (automation.TryGetValue(pid, out value)) return value;
+            try
+            {
+                using (var search = new System.Management.ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId = " + pid))
+                using (var results = search.Get())
+                    foreach (System.Management.ManagementObject process in results)
+                        using (process) { value = AutomationCommand(Convert.ToString(process["CommandLine"])); }
+            }
+            catch (System.Management.ManagementException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (COMException) { }
+            automation[pid] = value; return value;
+        }
         delegate bool EnumProc(IntPtr hwnd, IntPtr param);
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr param);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
@@ -181,8 +216,12 @@ namespace AuroraDock
                 string path = "";
                 try { using (var process = Process.GetProcessById((int)pid)) path = process.MainModule.FileName; }
                 catch (System.ComponentModel.Win32Exception) { } catch (InvalidOperationException) { } catch (ArgumentException) { }
-                result.Add(new OpenWindow { Handle = hwnd, Title = title, Path = path, ProcessId = pid }); return true;
+                result.Add(new OpenWindow { Handle = hwnd, Title = title, Path = path, ProcessId = pid,
+                    Automated = AutomatedBrowser(pid, path) }); return true;
             }, IntPtr.Zero);
+            var stale = new List<uint>();
+            foreach (var pid in automation.Keys) if (!result.Exists(w => w.ProcessId == pid)) stale.Add(pid);
+            foreach (var pid in stale) automation.Remove(pid);
             return result;
         }
         public static void Activate(IntPtr hwnd)

@@ -17,7 +17,9 @@ namespace AuroraDock
         DispatcherTimer previewDelay, previewDismiss;
         List<OpenWindow> AppWindows(AppVisual item)
         {
-            var matches = windows.Where(w => Match(item.App, w)).ToList();
+            var matches = windows.Where(w => item.Window != null
+                ? String.Equals(Native.WindowGroup(item.Window), Native.WindowGroup(w), StringComparison.OrdinalIgnoreCase)
+                : Match(item.App, w)).ToList();
             if (matches.Count == 0 && item.Window != null) matches.Add(item.Window);
             return matches;
         }
@@ -37,7 +39,7 @@ namespace AuroraDock
             if (previewDelay != null) previewDelay.Stop();
             if (previewDismiss == null)
             {
-                previewDismiss = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+                previewDismiss = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
                 previewDismiss.Tick += delegate
                 {
                     previewDismiss.Stop();
@@ -90,6 +92,8 @@ namespace AuroraDock
                     entry.Click += delegate { Native.Activate(captured.Handle); }; group.Items.Add(entry);
                 }
                 menu.Items.Add(group);
+                AddMenu(menu, matches.Count > 1 ? "Fechar todas as janelas" : "Fechar janela", delegate
+                { foreach (var window in AppWindows(item)) Native.RequestClose(window.Handle); });
             }
             AddMenu(menu, "Abrir nova janela", delegate { Bounce(item); Launch(item.App.Target); });
             menu.Items.Add(new Separator());

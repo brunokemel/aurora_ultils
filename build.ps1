@@ -40,7 +40,7 @@ try { $icon.Save($iconStream) } finally { $iconStream.Dispose(); $icon.Dispose()
 Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class AuroraBuildNative { [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr hIcon); }' -ErrorAction SilentlyContinue
 [AuroraBuildNative]::DestroyIcon($iconHandle) | Out-Null
 
-$references = @('System.dll', 'System.Core.dll', 'System.Xml.dll', 'System.Xaml.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll') | ForEach-Object { '/reference:' + (Join-Path $frameworkRoot $_) }
+$references = @('System.dll', 'System.Core.dll', 'System.Management.dll', 'System.Xml.dll', 'System.Xaml.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll') | ForEach-Object { '/reference:' + (Join-Path $frameworkRoot $_) }
 $references += @('WindowsBase.dll', 'PresentationCore.dll', 'PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $frameworkRoot ('WPF\' + $_)) }
 $sources = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src') -Filter '*.cs' | ForEach-Object { $_.FullName }
 $application = Join-Path $outputDirectory 'AuroraDock.exe'

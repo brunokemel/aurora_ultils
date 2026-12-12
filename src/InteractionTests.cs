@@ -43,6 +43,16 @@ namespace AuroraDock
                 "Jump List tolera dados truncados e ausência de atalhos");
             check(String.Equals(AppDestinations.ResolveTarget(Path.Combine(directory, "Projeto recente.lnk")), executable, StringComparison.OrdinalIgnoreCase),
                 "atalho fixado resolve executável para associar janelas abertas");
+            check(Native.AutomationCommand("chrome.exe --enable-automation")
+                && Native.AutomationCommand("msedge.exe --remote-debugging-pipe")
+                && Native.AutomationCommand("firefox.exe -marionette")
+                && !Native.AutomationCommand("chrome.exe --profile-directory=Default"),
+                "navegadores de automação são separados sem alterar perfis comuns");
+            check(Native.WindowGroup(new OpenWindow { Path = "chrome.exe", ProcessId = 1, Automated = true })
+                != Native.WindowGroup(new OpenWindow { Path = "chrome.exe", ProcessId = 2, Automated = true })
+                && Native.WindowGroup(new OpenWindow { Path = "chrome.exe", ProcessId = 1 })
+                == Native.WindowGroup(new OpenWindow { Path = "chrome.exe", ProcessId = 2 }),
+                "sessões RPA têm grupos próprios e janelas comuns continuam agrupadas");
             var target = new Window { Title = "Aurora isolated preview test", Width = 320, Height = 200,
                 ShowInTaskbar = false, ShowActivated = false, Content = new TextBlock { Text = "Prévia de teste" } };
             WindowPreviews preview = null;
@@ -74,9 +84,32 @@ namespace AuroraDock
                 ((Button)heading.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 frame = new DispatcherFrame(); Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
                     new Action(delegate { frame.Continue = false; })); Dispatcher.PushFrame(frame);
-                check(closeRequested && target.IsVisible && !preview.IsVisible,
+                check(closeRequested && target.IsVisible && preview.IsVisible,
                     "fechar prévia envia WM_CLOSE e respeita cancelamento do aplicativo");
                 target.Closing -= preventClose;
+                preview.Close();
+                var remainingWindow = new Window { Title = "Aurora second preview test", Width = 240, Height = 160, ShowInTaskbar = false };
+                try
+                {
+                    remainingWindow.Show();
+                    preview = new WindowPreviews(new System.Collections.Generic.List<OpenWindow>
+                    {
+                        new OpenWindow { Handle = handle, Title = target.Title },
+                        new OpenWindow { Handle = new WindowInteropHelper(remainingWindow).Handle, Title = remainingWindow.Title }
+                    }, 0, 1, delegate { });
+                    preview.Show(); preview.UpdateLayout();
+                    content = (StackPanel)((Border)preview.Content).Child;
+                    row = (StackPanel)content.Children[0]; column = (StackPanel)row.Children[0];
+                    ((Button)((DockPanel)column.Children[0]).Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    frame = new DispatcherFrame();
+                    var wait = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+                    wait.Tick += delegate { wait.Stop(); frame.Continue = false; }; wait.Start(); Dispatcher.PushFrame(frame);
+                    check(!target.IsVisible && remainingWindow.IsVisible && preview.IsVisible && row.Children.Count == 1,
+                        "fechar uma janela remove apenas sua prévia e preserva as outras para novos cliques");
+                    ((Button)content.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    check(!preview.IsVisible && remainingWindow.IsVisible, "X do painel dispensa prévias sem fechar aplicativos");
+                }
+                finally { remainingWindow.Close(); }
             }
             finally { if (preview != null && preview.IsVisible) preview.Close(); target.Close(); }
         }

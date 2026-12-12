@@ -388,7 +388,7 @@ namespace AuroraDock
             else { Bounce(item); Launch(item.App.Target); }
         }
         static bool Match(DockApp app, OpenWindow window)
-        { return !String.IsNullOrEmpty(window.Path) && String.Equals(AppDestinations.ResolveTarget(app.Target), window.Path, StringComparison.OrdinalIgnoreCase); }
+        { return !window.Automated && !String.IsNullOrEmpty(window.Path) && String.Equals(AppDestinations.ResolveTarget(app.Target), window.Path, StringComparison.OrdinalIgnoreCase); }
 
         public void MoveApp(DockApp app, int direction)
         {
@@ -708,7 +708,9 @@ namespace AuroraDock
         void RefreshWindows(List<OpenWindow> snapshot)
         {
             windows = snapshot;
-            var unpinned = windows.Where(w => !Profile.Apps.Any(a => Match(a, w))).GroupBy(w => String.IsNullOrEmpty(w.Path) ? w.Handle.ToString() : w.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).Take(8).ToList();
+            var unpinned = windows.Where(w => !Profile.Apps.Any(a => Match(a, w))).GroupBy(Native.WindowGroup, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            var order = visuals.Where(v => v.Window != null).Select(v => Native.WindowGroup(v.Window)).ToList();
+            unpinned = unpinned.OrderBy(w => { int index = order.IndexOf(Native.WindowGroup(w)); return index < 0 ? Int32.MaxValue : index; }).ToList();
             string next = Config.ShowRunning ? String.Join(";", unpinned.Select(w => w.Handle + w.Title)) : "";
             if (next != signature)
             {

@@ -38,7 +38,9 @@ namespace AuroraDock
             {
                 var column = new StackPanel { Width = 216, Margin = new Thickness(4) };
                 var heading = new DockPanel();
-                var close = new Button { Content = "×", Width = 26, Height = 26, ToolTip = "Fechar janela" };
+                var close = new Button { Content = "✕", Width = 32, Height = 30, FontSize = 16,
+                    Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromRgb(190, 45, 55)),
+                    ToolTip = "Fechar janela" };
                 DockPanel.SetDock(close, Dock.Right); heading.Children.Add(close);
                 heading.Children.Add(new TextBlock { Text = item.Title, TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center, Foreground = UiTheme.Get("BrushDockTextPrimary"), ToolTip = item.Title });
@@ -53,12 +55,30 @@ namespace AuroraDock
                 close.Click += delegate
                 {
                     // WM_CLOSE lets the application show its normal unsaved-document prompt.
-                    PostMessage(captured.Handle, 0x10, IntPtr.Zero, IntPtr.Zero);
-                    Close();
+                    Native.RequestClose(captured.Handle);
                 };
                 column.Children.Add(select); row.Children.Add(column); slots.Add(slot);
             }
             var content = new StackPanel(); content.Children.Add(row);
+            var dismiss = new Button { Content = "✕", Width = 32, Height = 28,
+                HorizontalAlignment = HorizontalAlignment.Right, ToolTip = "Fechar painel de prévias" };
+            dismiss.Click += delegate { Close(); }; content.Children.Add(dismiss);
+            var refresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            refresh.Tick += delegate
+            {
+                bool changed = false;
+                for (int i = windows.Count - 1; i >= 0; i--)
+                {
+                    if (Native.WindowExists(windows[i].Handle)) continue;
+                    windows.RemoveAt(i); slots.RemoveAt(i); row.Children.RemoveAt(i); changed = true;
+                }
+                if (!changed) return;
+                if (windows.Count == 0) { Close(); return; }
+                foreach (var thumbnail in thumbnails) if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
+                thumbnails.Clear(); UpdateLayout(); RegisterImages();
+            };
+            Loaded += delegate { refresh.Start(); };
+            Closed += delegate { refresh.Stop(); };
             if (pages > 1)
             {
                 var navigation = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
