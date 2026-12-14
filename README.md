@@ -5,10 +5,12 @@ Dock nativo e personalizável para Windows 10/11, desenvolvido em C# e WPF. Reú
 [![Build e verificação](https://github.com/brunokemel/aurora_ultils/actions/workflows/build.yml/badge.svg)](https://github.com/brunokemel/aurora_ultils/actions/workflows/build.yml)
 [![Licença MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Versão atual: 2.5.0.** Projeto comunitário sob a [licença MIT](LICENSE).
+**Versão atual: 2.5.1.** Projeto comunitário sob a [licença MIT](LICENSE).
 
 ## Upgrades desta atualização
 
+- **Ícones estáveis:** correção de ícones que desapareciam após reconstruir a doca ou alternar tema e tamanho.
+- **Downloads atualizados:** executável e pacote ZIP sincronizados pelo script de compilação.
 - **Botão direito:** recentes, projetos e tarefas publicados pelo próprio aplicativo nas Jump Lists do Windows, incluindo o VS Code.
 - **Mouse sobre o ícone:** prévias das janelas abertas, com seleção, paginação e botão para fechar. O fechamento preserva avisos de documentos não salvos.
 - **Clique:** abre o aplicativo quando fechado, alterna para uma janela aberta, minimiza a janela ativa ou restaura uma janela minimizada.

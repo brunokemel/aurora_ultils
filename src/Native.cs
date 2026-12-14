@@ -244,7 +244,13 @@ namespace AuroraDock
             if (SHGetFileInfo(path, 0, out info, (uint)Marshal.SizeOf(typeof(ShellInfo)), 0x100) == IntPtr.Zero || info.Icon == IntPtr.Zero) return null;
             try
             {
-                var image = Imaging.CreateBitmapSourceFromHIcon(info.Icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                // Own the pixels before releasing HICON; Windows may reuse that handle for another application.
+                var source = Imaging.CreateBitmapSourceFromHIcon(info.Icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                int stride = (source.PixelWidth * source.Format.BitsPerPixel + 7) / 8;
+                var pixels = new byte[stride * source.PixelHeight];
+                source.CopyPixels(pixels, stride, 0);
+                var image = BitmapSource.Create(source.PixelWidth, source.PixelHeight, source.DpiX, source.DpiY,
+                    source.Format, source.Palette, pixels, stride);
                 image.Freeze(); icons[path] = image; return image;
             }
             finally { DestroyIcon(info.Icon); }

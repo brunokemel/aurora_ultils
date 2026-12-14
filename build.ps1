@@ -62,6 +62,16 @@ if ($Test) {
     }
     Get-Content -LiteralPath (Join-Path $artifacts 'verification.txt') -Encoding UTF8
 }
+# Mantém o download individual alinhado à última compilação validada.
+$downloadRoot = Join-Path $projectRoot 'Download'
+New-Item -ItemType Directory -Path $downloadRoot -Force | Out-Null
+foreach ($name in @('AuroraDock.exe', 'AuroraDock.exe.config', 'AuroraDock.ico')) {
+    $sourcePath = Join-Path $outputDirectory $name
+    $downloadPath = Join-Path $downloadRoot $name
+    if ([IO.Path]::GetFullPath($sourcePath) -ne [IO.Path]::GetFullPath($downloadPath)) {
+        Copy-Item -LiteralPath $sourcePath -Destination $downloadPath -Force
+    }
+}
 if ($Package) {
     $releaseRoot = Join-Path $projectRoot 'release'
     # Um estágio novo evita incluir sobras de pacotes antigos na distribuição atual.
@@ -80,6 +90,7 @@ if ($Package) {
     }
     $archive = Join-Path $releaseRoot 'AuroraDock-Windows.zip'
     Compress-Archive -LiteralPath $packageRoot -DestinationPath $archive -Force
+    Copy-Item -LiteralPath $archive -Destination (Join-Path $downloadRoot 'AuroraDock-Windows.zip') -Force
     # O estágio é descartável e foi criado dentro de release nesta execução.
     $resolvedStaging = (Resolve-Path -LiteralPath $stagingRoot).Path
     $resolvedRelease = (Resolve-Path -LiteralPath $releaseRoot).Path.TrimEnd('\') + '\'

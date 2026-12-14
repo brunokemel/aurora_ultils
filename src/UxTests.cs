@@ -9,17 +9,72 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace AuroraDock
 {
     internal static class UxTests
     {
+        static void CheckIconRedraws(string directory, Action<bool, string> check)
+        {
+            var config = DockConfig.Defaults(); config.ShowRunning = false;
+            config.Profiles[0].Apps.Clear();
+            config.Profiles[0].Apps.Add(new DockApp("Explorer", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\uE8B7", "#84A7FF"));
+            config.Profiles[0].Apps.Add(new DockApp("Notepad", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe"), "\uE70B", "#84A7FF"));
+            config.Profiles[0].Apps.Add(new DockApp("Fallback", Path.Combine(directory, "missing-icon.exe"), "\uE8A5", "#84A7FF"));
+            var dock = new DockWindow(config, new ConfigStore(Path.Combine(directory, "icon-redraws")), true);
+            var baseline = new System.Collections.Generic.Dictionary<string, byte[]>();
+            bool visible = true, stable = true, contentVisible = true;
+            try
+            {
+                for (int cycle = 0; cycle < 24; cycle++)
+                {
+                    config.LightTheme = cycle % 2 == 0; config.IconSize = cycle % 4 < 2 ? 30 : 58;
+                    dock.Build();
+                    var root = (FrameworkElement)dock.Content;
+                    root.Measure(new Size(1000, dock.ExpandedHeight));
+                    root.Arrange(new Rect(0, 0, Math.Min(1000, root.DesiredSize.Width), dock.ExpandedHeight)); root.UpdateLayout();
+                    var bar = (FrameworkElement)typeof(DockWindow).GetField("bar", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dock);
+                    int width = (int)Math.Ceiling(root.RenderSize.Width), height = (int)Math.Ceiling(root.RenderSize.Height);
+                    var composed = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                    composed.Render(root);
+                    var foreground = new byte[width * height * 4]; composed.CopyPixels(foreground, width * 4, 0);
+                    bar.Visibility = Visibility.Hidden;
+                    var background = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                    background.Render(root);
+                    var empty = new byte[foreground.Length]; background.CopyPixels(empty, width * 4, 0);
+                    bar.Visibility = Visibility.Visible;
+                    contentVisible &= Enumerable.Range(0, foreground.Length).Count(p => foreground[p] != empty[p]) > 500;
+                    var visuals = (IEnumerable)typeof(DockWindow).GetField("visuals", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dock);
+                    int index = 0;
+                    foreach (var visual in visuals)
+                    {
+                        var icon = ((Border)visual.GetType().GetField("Icon").GetValue(visual)).Child;
+                        icon.Measure(new Size(config.IconSize, config.IconSize));
+                        icon.Arrange(new Rect(0, 0, config.IconSize, config.IconSize)); icon.UpdateLayout();
+                        var bitmap = new RenderTargetBitmap(config.IconSize, config.IconSize, 96, 96, PixelFormats.Pbgra32);
+                        bitmap.Render(icon);
+                        var pixels = new byte[config.IconSize * config.IconSize * 4]; bitmap.CopyPixels(pixels, config.IconSize * 4, 0);
+                        visible &= Enumerable.Range(0, pixels.Length / 4).Any(p => pixels[p * 4 + 3] != 0);
+                        string key = config.LightTheme + ":" + config.IconSize + ":" + index++;
+                        byte[] previous;
+                        if (baseline.TryGetValue(key, out previous)) stable &= previous.SequenceEqual(pixels);
+                        else baseline[key] = pixels;
+                    }
+                    visible &= index == 3;
+                }
+            }
+            finally { dock.Close(); }
+            check(visible && stable, "ícones nativos e fallback preservam pixels visíveis em 24 reconstruções, dois temas e tamanhos");
+            check(contentVisible, "barra completa mantém conteúdo visível acima do fundo em 24 reconstruções sem recorte redundante");
+        }
         static double Channel(byte value) { double s = value / 255.0; return s <= .04045 ? s / 12.92 : Math.Pow((s + .055) / 1.055, 2.4); }
         static double Luminance(Brush brush) { var c = ((SolidColorBrush)brush).Color; return .2126 * Channel(c.R) + .7152 * Channel(c.G) + .0722 * Channel(c.B); }
         static double Contrast(string first, string second)
         { double a = Luminance(UiTheme.Get(first)), b = Luminance(UiTheme.Get(second)); return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05); }
         public static void Run(string directory, Action<bool, string> check)
         {
+            CheckIconRedraws(directory, check);
             foreach (double dt in new[] { 1.0 / 30, 1.0 / 60, 1.0 / 144, .5 })
             {
                 var spring = new SpringValue(1); spring.Target = 1.42;

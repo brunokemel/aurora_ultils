@@ -1,4 +1,4 @@
-# Aurora Dock 2.5
+# Aurora Dock 2.5.1
 
 Dock nativo para Windows. Inclui visual minimalista, vidro translúcido, ampliação dos ícones e ambientes com atalhos independentes. Pode substituir temporariamente a barra principal do Windows.
 

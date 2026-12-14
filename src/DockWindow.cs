@@ -218,7 +218,7 @@ namespace AuroraDock
             var progressLayer = new Canvas { IsHitTestVisible = false }; progressLayer.Children.Add(track); progressLayer.Children.Add(focusProgress); surface.Child = progressLayer;
             surface.SizeChanged += delegate { track.X2 = focusProgress.X2 = Math.Max(0, surface.ActualWidth - 30); UpdateWindowRegion();  };
             bar = new StackPanel { Height = CapsuleHeight, Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(9, 0, 9, 0) };
-            bar.SizeChanged += delegate { bar.Clip = new RectangleGeometry(new Rect(bar.RenderSize), 18, 18); };
+            // The capsule owns the clip; a second clip can retain empty layout bounds during rebuilds.
             Button start = PlainButton("", "Iniciar", 38);
             var startMark = new System.Windows.Controls.Primitives.UniformGrid { Rows = 2, Columns = 2, Width = 17, Height = 17 };
             for (int square = 0; square < 4; square++) startMark.Children.Add(new Border { Background = TextColor, Margin = new Thickness(1), CornerRadius = new CornerRadius(1) });
@@ -357,7 +357,8 @@ namespace AuroraDock
             if (native != null) icon = new Image { Source = native, Width = size, Height = size, Stretch = Stretch.Uniform };
             else icon = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * .26), Background = Brush(app.Color), Child = new TextBlock { Text = app.Glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size * .56, Foreground = UiTheme.Get("BrushIconInk"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             var translation = new TranslateTransform(); var transforms = new TransformGroup(); transforms.Children.Add(scale); transforms.Children.Add(translation);
-            icon.CacheMode = new BitmapCache(1.5); RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+            // Small icons already have a pixel cache in Native; a second GPU cache can go stale after redraws.
+            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
             var frame = new Border { Style = (Style)FindResource("DockIconFrame"), Child = icon, Width = size + 8, Height = size + 8, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10), RenderTransform = transforms, RenderTransformOrigin = new Point(.5, 1) };
             var body = new Grid { Height = CapsuleHeight };
             body.Children.Add(frame);
